@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Attendance Records{% endblock %}
+{% block heading %}Attendance Records{% endblock %}
+{% block topbar_extra %}
+  {% if data %}
+  <div class="btn-group btn-group-sm">
+    <a class="btn btn-soft" href="{{ url_for('export_report', fmt='csv') }}?{{ request.query_string.decode() }}"><i class="bi bi-filetype-csv"></i> CSV</a>
+    <a class="btn btn-soft" href="{{ url_for('export_report', fmt='xlsx') }}?{{ request.query_string.decode() }}"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+    <a class="btn btn-soft" href="{{ url_for('export_report', fmt='pdf') }}?{{ request.query_string.decode() }}"><i class="bi bi-file-earmark-pdf"></i> PDF</a>
+  </div>{% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="card-x mb-3"><div class="card-b">
+  <form method="get" class="row g-2 align-items-end" id="filterForm">
+    <div class="col-6 col-lg-2"><label class="form-label">View</label>
+      <select class="form-select" name="report" id="view">
+        {% for k, label in [('records','Records (date range)'),('daily','Daily roster'),('monthly','Monthly summary'),('user','Individual history')] %}
+        <option value="{{ k }}" {{ 'selected' if view == k }}>{{ label }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-lg-2"><label class="form-label">Search name / ID</label>
+      <input class="form-control" name="q" value="{{ args.get('q', '') }}" placeholder="e.g. Aman or 62053"></div>
+    <div class="col-6 col-lg-2 f-records"><label class="form-label">From</label>
+      <input class="form-control" type="date" name="date_from" value="{{ args.get('date_from', '') }}"></div>
+    <div class="col-6 col-lg-2 f-records"><label class="form-label">To</label>
+      <input class="form-control" type="date" name="date_to" value="{{ args.get('date_to', '') }}"></div>
+    <div class="col-6 col-lg-2 f-daily"><label class="form-label">Date</label>
+      <input class="form-control" type="date" name="date" value="{{ args.get('date', today) }}"></div>
+    <div class="col-6 col-lg-2 f-monthly"><label class="form-label">Month</label>
+      <input class="form-control" type="month" name="month" value="{{ args.get('month', month) }}"></div>
+    <div class="col-6 col-lg-3 f-user"><label class="form-label">User</label>
+      <select class="form-select" name="user_id"><option value="">Select user…</option>
+        {% for u in users %}<option value="{{ u.id }}" {{ 'selected' if args.get('user_id') == u.id|string }}>{{ u.full_name }} ({{ u.unique_id }})</option>{% endfor %}</select></div>
+    <div class="col-6 col-lg-2"><label class="form-label">Department / class</label>
+      <select class="form-select" name="department"><option value="">All</option>
+        {% for d in departments %}<option {{ 'selected' if args.get('department') == d }}>{{ d }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-lg-2"><label class="form-label">Session</label>
+      <select class="form-select" name="session_id"><option value="">All</option>
+        {% for s in sessions %}<option value="{{ s.id }}" {{ 'selected' if args.get('session_id') == s.id|string }}>{{ s.name }}</option>{% endfor %}</select></div>
+    <div class="col-6 col-lg-2 f-status"><label class="form-label">Status</label>
+      <select class="form-select" name="status"><option value="">Any</option>
+        {% for st in ['Present','Late','Excused','Absent'] %}<option {{ 'selected' if args.get('status') == st }}>{{ st }}</option>{% endfor %}</select></div>
+    <div class="col-auto"><button class="btn btn-primary"><i class="bi bi-funnel me-1"></i>Apply</button>
+      <a class="btn btn-light" href="{{ url_for('attendance_page') }}">Reset</a></div>
+  </form>
+</div></div>
+
+{% if data %}
+<div class="card-x">
+  <div class="card-h"><i class="bi bi-table"></i> {{ data.title }}
+    <span class="pill gray ms-2">{{ data.rows|length }} rows</span>
+    {% if data.report in ('records', 'user') %}
+    <button class="btn btn-sm btn-primary ms-auto" data-bs-toggle="modal" data-bs-target="#addModal"><i class="bi bi-plus-lg me-1"></i>Manual entry</button>{% endif %}</div>
+  <div class="px-3 pt-2 small text-muted">{% for k, val in data.meta.items() %}<span class="me-3"><b>{{ k }}:</b> {{ val }}</span>{% endfor %}</div>
+  <div class="table-wrap"><table class="table-x"><thead><tr>
+    {% for key, head in data.columns %}<th>{{ head }}</th>{% endfor %}
+    {% if data.report in ('records', 'user') %}<th class="text-end">Actions</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for r in data.rows %}
+      <tr>{% for key, head in data.columns %}
+        <td>{% if key == 'status' %}<span class="badge-s s-{{ r[key] }}">{{ r[key] }}</span>
+            {% elif key == 'full_name' %}<span class="fw-semibold">{{ r[key] }}</span>
+            {% elif key == 'percentage' %}<div class="d-flex align-items-center gap-2"><div class="progress flex-grow-1" style="height:6px;min-width:70px"><div class="progress-bar" style="width:{{ r[key] }}%"></div></div>{{ r[key] }}%</div>
+            {% else %}{{ r[key] }}{% endif %}</td>{% endfor %}
+        {% if data.report in ('records', 'user') %}
+        <td class="text-end text-nowrap">
+          <button class="btn btn-sm btn-soft" onclick='openEdit({{ r.id }}, {{ r.status|tojson }}, {{ r.date|tojson }}, {{ r.time[:5]|tojson }})'><i class="bi bi-pencil"></i></button>
+          <button class="btn btn-sm btn-outline-danger" onclick="delRec({{ r.id }})"><i class="bi bi-trash"></i></button></td>{% endif %}
+      </tr>
+    {% else %}<tr><td colspan="{{ data.columns|length + 1 }}" class="text-center text-muted py-5">No records found for the selected filters.</td></tr>{% endfor %}
+    </tbody></table></div>
+</div>
+{% endif %}
+
+<!-- manual add -->
+<div class="modal fade" id="addModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title">Manual attendance entry</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body"><div class="row g-3">
+    <div class="col-12"><label class="form-label">User</label><select class="form-select" id="m_user">
+      {% for u in users %}<option value="{{ u.id }}" {{ 'selected' if args.get('user_id') == u.id|string }}>{{ u.full_name }} ({{ u.unique_id }})</option>{% endfor %}</select></div>
+    <div class="col-6"><label class="form-label">Date</label><input type="date" class="form-control" id="m_date" value="{{ today }}"></div>
+    <div class="col-6"><label class="form-label">Time</label><input type="time" class="form-control" id="m_time" value="09:00"></div>
+    <div class="col-6"><label class="form-label">Status</label><select class="form-select" id="m_status"><option>Present</option><option>Late</option><option>Excused</option></select></div>
+    <div class="col-6"><label class="form-label">Session</label><select class="form-select" id="m_sess">
+      {% for s in sessions %}<option value="{{ s.id }}" {{ 'selected' if s.active }}>{{ s.name }}</option>{% endfor %}</select></div>
+  </div></div>
+  <div class="modal-footer"><button class="btn btn-primary" onclick="addRec()">Save entry</button></div>
+</div></div></div>
+
+<!-- edit -->
+<div class="modal fade" id="editModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title">Correct attendance record</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body"><div class="row g-3"><input type="hidden" id="e_id">
+    <div class="col-12"><label class="form-label">Status</label><select class="form-select" id="e_status"><option>Present</option><option>Late</option><option>Excused</option></select></div>
+    <div class="col-6"><label class="form-label">Date</label><input type="date" class="form-control" id="e_date"></div>
+    <div class="col-6"><label class="form-label">Time</label><input type="time" class="form-control" id="e_time"></div>
+  </div></div>
+  <div class="modal-footer"><button class="btn btn-primary" onclick="saveEdit()">Save changes</button></div>
+</div></div></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const $ = id => document.getElementById(id);
+function syncFilters() {
+  const v = $('view').value;
+  document.querySelectorAll('.f-records').forEach(e => e.style.display = v === 'records' ? '' : 'none');
+  document.querySelectorAll('.f-daily').forEach(e => e.style.display = v === 'daily' ? '' : 'none');
+  document.querySelectorAll('.f-monthly').forEach(e => e.style.display = v === 'monthly' ? '' : 'none');
+  document.querySelectorAll('.f-user').forEach(e => e.style.display = v === 'user' ? '' : 'none');
+  document.querySelectorAll('.f-status').forEach(e => e.style.display = v === 'monthly' ? 'none' : '');
+}
+$('view').onchange = syncFilters; syncFilters();
+async function done(r, msg) { if (r.ok) { toast(msg, 'success'); setTimeout(() => location.reload(), 600); } else toast(r.error, 'danger'); }
+async function addRec() {
+  done(await api('/api/attendance', 'POST', { user_id: +$('m_user').value, date: $('m_date').value, time: $('m_time').value,
+    status: $('m_status').value, session_id: +$('m_sess').value }), 'Entry added');
+}
+function openEdit(id, status, date, time) {
+  $('e_id').value = id; $('e_status').value = status; $('e_date').value = date; $('e_time').value = time;
+  new bootstrap.Modal($('editModal')).show();
+}
+async function saveEdit() {
+  done(await api('/api/attendance/' + $('e_id').value, 'PUT', { status: $('e_status').value, date: $('e_date').value, time: $('e_time').value }), 'Record updated');
+}
+async function delRec(id) { if (confirm('Delete this attendance record?')) done(await api('/api/attendance/' + id, 'DELETE'), 'Record deleted'); }
+</script>
+{% endblock %}

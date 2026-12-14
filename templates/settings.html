@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block heading %}Settings{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <form method="post" class="card-x mb-3">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="card-h"><i class="bi bi-sliders"></i> Recognition & attendance</div>
+      <div class="card-b"><div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Recognition threshold (cosine similarity)</label>
+          <input type="number" step="0.01" min="0.3" max="0.95" class="form-control" name="recognition_threshold" value="{{ s.recognition_threshold }}">
+          <div class="form-text">Higher = stricter (fewer false matches, more "Unknown"). Typical: 0.55 – 0.70.</div></div>
+        <div class="col-md-6"><label class="form-label">Ambiguity margin</label>
+          <input type="number" step="0.01" min="0" max="0.3" class="form-control" name="recognition_margin" value="{{ s.recognition_margin }}">
+          <div class="form-text">Best match must beat the runner-up by this much.</div></div>
+        <div class="col-md-6"><label class="form-label">Detection interval (seconds)</label>
+          <input type="number" step="0.05" min="0.05" max="2" class="form-control" name="infer_interval" value="{{ s.infer_interval }}">
+          <div class="form-text">Raise to 0.3-0.5 on slow CPUs.</div></div>
+        <div class="col-md-6"><label class="form-label">Re-verify tracked faces every (seconds)</label>
+          <input type="number" step="1" min="1" max="120" class="form-control" name="reverify_seconds" value="{{ s.reverify_seconds }}"></div>
+        <div class="col-md-4"><label class="form-label">Camera index</label>
+          <input type="number" min="0" max="10" class="form-control" name="camera_index" value="{{ s.camera_index }}"></div>
+        <div class="col-md-4"><label class="form-label">Late after (minutes)</label>
+          <input type="number" min="0" max="240" class="form-control" name="late_grace_minutes" value="{{ s.late_grace_minutes }}"></div>
+        <div class="col-md-4"><label class="form-label">Samples per registration</label>
+          <input type="number" min="1" max="10" class="form-control" name="min_samples" value="{{ s.min_samples }}"></div>
+        <div class="col-12"><div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" role="switch" id="live" name="liveness_enabled" {{ 'checked' if s.liveness_enabled }}>
+          <label class="form-check-label fw-semibold" for="live">Require liveness (blink) check before marking attendance</label></div>
+          <div class="form-text">Prevents a printed photo or a still image on a phone from marking attendance.</div></div>
+      </div><button class="btn btn-primary mt-3"><i class="bi bi-save me-1"></i>Save settings</button></div>
+    </form>
+
+    <div class="card-x" id="sessions"><div class="card-h"><i class="bi bi-collection"></i> Attendance sessions</div>
+      <div class="table-wrap"><table class="table-x"><thead><tr><th>Session</th><th>Date</th><th>Time</th><th>Status</th><th class="text-end"></th></tr></thead><tbody>
+      {% for x in sessions %}<tr><td class="fw-semibold">{{ x.name }}</td><td>{{ x.date or 'Every day' }}</td>
+        <td>{{ (x.start or '—') ~ ' – ' ~ (x.end or '—') }}</td>
+        <td>{% if x.active %}<span class="pill ok">Active</span>{% else %}<span class="pill gray">Inactive</span>{% endif %}</td>
+        <td class="text-end text-nowrap">
+          {% if not x.active %}
+          <form method="post" action="{{ url_for('sessions_activate', sid=x.id) }}" class="d-inline"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-soft">Activate</button></form>
+          <form method="post" action="{{ url_for('sessions_delete', sid=x.id) }}" class="d-inline" onsubmit="return confirm('Delete this session?')"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button></form>
+          {% endif %}</td></tr>{% endfor %}</tbody></table></div>
+      <form method="post" action="{{ url_for('sessions_create') }}" class="card-b border-top"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="row g-2 align-items-end">
+          <div class="col-md-4"><label class="form-label">New session name</label><input class="form-control" name="name" required placeholder="e.g. MCA Sem 3 – AI Lab"></div>
+          <div class="col-md-3"><label class="form-label">Date (optional)</label><input type="date" class="form-control" name="session_date"></div>
+          <div class="col-6 col-md-2"><label class="form-label">Start</label><input type="time" class="form-control" name="start_time"></div>
+          <div class="col-6 col-md-2"><label class="form-label">End</label><input type="time" class="form-control" name="end_time"></div>
+          <div class="col-md-1"><button class="btn btn-primary w-100"><i class="bi bi-plus-lg"></i></button></div></div>
+        <div class="form-text mt-2">Leave date empty for a recurring session. After the end time attendance is rejected; after start + "late after" minutes it is marked Late.</div>
+      </form></div>
+  </div>
+
+  <div class="col-lg-5">
+    <form method="post" action="{{ url_for('change_password') }}" class="card-x mb-3" id="security">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="card-h"><i class="bi bi-shield-lock"></i> Admin password</div>
+      <div class="card-b"><div class="mb-3"><label class="form-label">Current password</label><input type="password" class="form-control" name="current_password" required></div>
+        <div class="mb-3"><label class="form-label">New password (min 8 characters)</label><input type="password" class="form-control" name="new_password" minlength="8" required></div>
+        <div class="mb-3"><label class="form-label">Confirm new password</label><input type="password" class="form-control" name="confirm_password" required></div>
+        <button class="btn btn-navy">Update password</button></div>
+    </form>
+    <div class="card-x"><div class="card-h"><i class="bi bi-file-earmark-lock"></i> Privacy & data protection</div>
+      <div class="card-b small text-muted">
+        <p>• Face images are never stored as raw photos for matching - only numeric <b>embeddings</b>, encrypted at rest (Fernet / AES).</p>
+        <p>• One small profile thumbnail per user is kept to identify records; deleting a user removes it with all face data and attendance.</p>
+        <p>• Registration requires explicit consent (recorded with a timestamp).</p>
+        <p>• Face data is not exposed through any API. The encryption key lives in <code>data/face_data.key</code> - back it up and keep it private.</p>
+        <p class="mb-0">• Attendance can only be marked from the <b>live camera</b>; there is no photo-upload path.</p>
+      </div></div>
+  </div>
+</div>
+{% endblock %}

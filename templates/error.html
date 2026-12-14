@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Error {{ code }}{% endblock %}
+{% block heading %}Something went wrong{% endblock %}
+{% block content %}
+<div class="card-x"><div class="card-b text-center py-5">
+  <div style="font-size:3.5rem;font-weight:800;color:var(--navy)">{{ code }}</div>
+  <p class="text-muted">{{ message or "The page could not be displayed." }}</p>
+  <a class="btn btn-primary" href="{{ url_for('dashboard') }}">Back to dashboard</a>
+</div></div>
+{% endblock %}

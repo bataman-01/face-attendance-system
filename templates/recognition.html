@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Face Recognition{% endblock %}
+{% block heading %}Live Face Recognition{% endblock %}
+{% block topbar_extra %}<span class="pill {{ 'ok' if status.session else 'warn' }}"><i class="bi bi-collection"></i> <span id="sess">{{ status.session or 'No active session' }}</span></span>{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-8">
+    <div class="card-x"><div class="card-h"><i class="bi bi-camera-video"></i> Camera
+      <span class="ms-auto pill gray" id="state">Stopped</span></div>
+      <div class="card-b">
+        <div class="cam mb-3"><span class="live" id="liveTag" style="display:none">● LIVE</span>
+          <div class="placeholder" id="ph"><i class="bi bi-camera-video-off"></i>Press <b>Start recognition</b> to begin.</div>
+          <img id="feed" alt="" style="display:none"></div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <button class="btn btn-primary" id="btnStart"><i class="bi bi-play-fill me-1"></i>Start recognition</button>
+          <button class="btn btn-outline-danger" id="btnStop" disabled><i class="bi bi-stop-fill me-1"></i>Stop</button>
+          <span class="ms-auto d-flex gap-2 flex-wrap">
+            <span class="pill gray"><i class="bi bi-speedometer2"></i> <span id="fps">0</span> FPS</span>
+            <span class="pill gray"><i class="bi bi-people"></i> <span id="faces">0</span> faces</span>
+            <span class="pill gray"><i class="bi bi-sliders"></i> threshold {{ '%.2f'|format(cfg.recognition_threshold) }}</span>
+            <span class="pill {{ 'ok' if cfg.liveness_enabled else 'warn' }}"><i class="bi bi-eye"></i> liveness {{ 'on' if cfg.liveness_enabled else 'off' }}</span>
+          </span>
+        </div>
+        {% if cfg.liveness_enabled %}<div class="small text-muted mt-3"><i class="bi bi-info-circle"></i> Liveness is on: after a face is recognised, the person must <b>blink once</b> to be marked present (a photo cannot do this).</div>{% endif %}
+      </div></div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card-x h-100"><div class="card-h"><i class="bi bi-bell"></i> Live activity</div>
+      <div class="card-b" style="max-height:620px;overflow:auto" id="events">
+        <div class="text-muted text-center py-4" id="noEvents">Attendance events will appear here.</div></div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let since = 0, timer = null;
+stopCameraOnLeave();
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ICON = { success: 'bi-check-lg', info: 'bi-info-lg', warning: 'bi-exclamation-lg' };
+
+function setRunning(on) {
+  $('btnStart').disabled = on; $('btnStop').disabled = !on; $('liveTag').style.display = on ? '' : 'none';
+  $('state').textContent = on ? 'Recognising' : 'Stopped'; $('state').className = 'ms-auto pill ' + (on ? 'ok' : 'gray');
+  $('feed').style.display = on ? 'block' : 'none'; $('ph').style.display = on ? 'none' : '';
+}
+async function poll() {
+  const r = await api('/api/recognition/events?since=' + since);
+  if (!r.ok) return;
+  $('fps').textContent = r.status.fps; $('faces').textContent = r.status.faces;
+  if (r.status.error) { toast(r.status.error, 'danger'); }
+  if (!r.status.running && timer) { stopPolling(); setRunning(false); }
+  r.events.forEach(e => {
+    since = Math.max(since, e.id); $('noEvents')?.remove();
+    const div = document.createElement('div'); div.className = 'event ' + e.type;
+    div.innerHTML = `<div class="dot"><i class="bi ${ICON[e.type]}"></i></div><div class="flex-grow-1">
+      <div class="fw-semibold">${esc(e.name || 'System')} <span class="text-muted fw-normal">${esc(e.unique_id)}</span></div>
+      <div class="small text-muted">${esc(e.message)}${e.score ? ' · similarity ' + e.score : ''}</div></div><div class="small text-muted">${e.time}</div>`;
+    $('events').prepend(div);
+    if (e.type === 'success') toast(`${e.name}: attendance marked`, 'success');
+  });
+}
+function stopPolling() { clearInterval(timer); timer = null; }
+$('btnStart').onclick = async () => {
+  $('btnStart').disabled = true;
+  const r = await api('/api/recognition/start', 'POST');
+  if (!r.ok) { toast(r.error, 'danger'); $('btnStart').disabled = false; return; }
+  $('sess').textContent = r.status.session || 'No active session';
+  setRunning(true); $('feed').src = '/video_feed?t=' + Date.now(); timer = setInterval(poll, 1000);
+};
+$('btnStop').onclick = async () => { await api('/api/recognition/stop', 'POST'); stopPolling(); setRunning(false); $('feed').src = ''; };
+</script>
+{% endblock %}

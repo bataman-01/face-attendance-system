@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Reports{% endblock %}
+{% block heading %}Reports & Exports{% endblock %}
+{% macro buttons() %}
+  <div class="d-flex gap-2 flex-wrap mt-3">
+    <button class="btn btn-navy btn-sm" formaction="{{ url_for('export_report', fmt='pdf') }}"><i class="bi bi-file-earmark-pdf me-1"></i>PDF</button>
+    <button class="btn btn-primary btn-sm" formaction="{{ url_for('export_report', fmt='xlsx') }}"><i class="bi bi-file-earmark-excel me-1"></i>Excel</button>
+    <button class="btn btn-soft btn-sm" formaction="{{ url_for('export_report', fmt='csv') }}"><i class="bi bi-filetype-csv me-1"></i>CSV</button>
+  </div>
+{% endmacro %}
+{% macro dept_session() %}
+  <div class="col-6"><label class="form-label">Department</label><select class="form-select" name="department"><option value="">All</option>
+    {% for d in departments %}<option>{{ d }}</option>{% endfor %}</select></div>
+  <div class="col-6"><label class="form-label">Session</label><select class="form-select" name="session_id"><option value="">All</option>
+    {% for s in sessions %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></div>
+{% endmacro %}
+{% block content %}
+<p class="text-muted">Download professionally formatted reports as <b>PDF</b>, <b>Excel</b> or <b>CSV</b>. To browse and search the data on screen first, use
+  <a href="{{ url_for('attendance_page') }}">Attendance Records</a>.</p>
+<div class="row g-3">
+  <div class="col-lg-6"><div class="card-x h-100"><div class="card-h"><i class="bi bi-calendar-range"></i> Attendance records (date range)</div><div class="card-b">
+    <form method="get"><input type="hidden" name="report" value="records"><div class="row g-3">
+      <div class="col-6"><label class="form-label">From</label><input type="date" class="form-control" name="date_from" value="{{ first }}"></div>
+      <div class="col-6"><label class="form-label">To</label><input type="date" class="form-control" name="date_to" value="{{ today }}"></div>
+      {{ dept_session() }}
+      <div class="col-12"><label class="form-label">Search name / ID (optional)</label><input class="form-control" name="q"></div>
+    </div>{{ buttons() }}</form></div></div></div>
+
+  <div class="col-lg-6"><div class="card-x h-100"><div class="card-h"><i class="bi bi-calendar-day"></i> Daily attendance (with absentees)</div><div class="card-b">
+    <form method="get"><input type="hidden" name="report" value="daily"><div class="row g-3">
+      <div class="col-12"><label class="form-label">Date</label><input type="date" class="form-control" name="date" value="{{ today }}"></div>
+      {{ dept_session() }}
+    </div>{{ buttons() }}</form></div></div></div>
+
+  <div class="col-lg-6"><div class="card-x h-100"><div class="card-h"><i class="bi bi-calendar-month"></i> Monthly summary</div><div class="card-b">
+    <form method="get"><input type="hidden" name="report" value="monthly"><div class="row g-3">
+      <div class="col-12"><label class="form-label">Month</label><input type="month" class="form-control" name="month" value="{{ month }}"></div>
+      {{ dept_session() }}
+    </div>{{ buttons() }}</form></div></div></div>
+
+  <div class="col-lg-6"><div class="card-x h-100"><div class="card-h"><i class="bi bi-person-lines-fill"></i> Individual attendance history</div><div class="card-b">
+    <form method="get"><input type="hidden" name="report" value="user"><div class="row g-3">
+      <div class="col-12"><label class="form-label">User</label><select class="form-select" name="user_id" required>
+        <option value="">Select user…</option>{% for u in users %}<option value="{{ u.id }}">{{ u.full_name }} ({{ u.unique_id }})</option>{% endfor %}</select></div>
+    </div>{{ buttons() }}</form></div></div></div>
+</div>
+{% endblock %}

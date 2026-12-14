@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block heading %}Dashboard{% endblock %}
+{% block topbar_extra %}
+  <span class="pill {{ 'ok' if stats.active_session else 'warn' }}"><i class="bi bi-collection"></i> {{ stats.active_session or 'No active session' }}</span>
+{% endblock %}
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-6 col-xl-3"><div class="card-x stat"><div class="ico i-navy"><i class="bi bi-people-fill"></i></div>
+    <div><div class="val" id="sTotal">{{ stats.total_users }}</div><div class="lbl">Registered users</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card-x stat"><div class="ico i-green"><i class="bi bi-person-check-fill"></i></div>
+    <div><div class="val" id="sPresent">{{ stats.present_today }}</div><div class="lbl">Present today</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card-x stat"><div class="ico i-red"><i class="bi bi-person-x-fill"></i></div>
+    <div><div class="val" id="sAbsent">{{ stats.absent_today }}</div><div class="lbl">Absent today</div></div></div></div>
+  <div class="col-6 col-xl-3"><div class="card-x stat"><div class="ico i-blue"><i class="bi bi-pie-chart-fill"></i></div>
+    <div><div class="val"><span id="sPct">{{ stats.percentage }}</span>%</div><div class="lbl">Attendance rate</div></div></div></div>
+</div>
+
+<div class="row g-3 mb-3">
+  <div class="col-lg-8"><div class="card-x h-100"><div class="card-h"><i class="bi bi-graph-up"></i> Daily attendance - last 14 days</div>
+    <div class="card-b"><canvas id="dayChart" height="110"></canvas></div></div></div>
+  <div class="col-lg-4"><div class="card-x h-100"><div class="card-h"><i class="bi bi-building"></i> Today by department</div>
+    <div class="card-b"><canvas id="deptChart" height="200"></canvas></div></div></div>
+</div>
+
+<div class="card-x"><div class="card-h"><i class="bi bi-clock-history"></i> Recent attendance
+  <a class="ms-auto small" href="{{ url_for('attendance_page') }}">View all</a></div>
+  <div class="table-wrap"><table class="table-x"><thead><tr><th>Name</th><th>ID</th><th>Department</th><th>Date</th><th>Time</th><th>Status</th></tr></thead>
+    <tbody id="recentBody">
+    {% for r in stats.recent %}
+      <tr><td class="fw-semibold">{{ r.full_name }}</td><td>{{ r.unique_id }}</td><td>{{ r.department }}</td><td>{{ r.date }}</td><td>{{ r.time }}</td>
+          <td><span class="badge-s s-{{ r.status }}">{{ r.status }}</span></td></tr>
+    {% else %}<tr><td colspan="6" class="text-center text-muted py-4">No attendance recorded yet.</td></tr>{% endfor %}
+    </tbody></table></div></div>
+{% endblock %}
+
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+let dayChart, deptChart;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function render(d) {
+  document.getElementById('sTotal').textContent = d.total_users;
+  document.getElementById('sPresent').textContent = d.present_today;
+  document.getElementById('sAbsent').textContent = d.absent_today;
+  document.getElementById('sPct').textContent = d.percentage;
+  const dayData = { labels: d.chart_days.map(x => x.date),
+    datasets: [{ label: 'Present', data: d.chart_days.map(x => x.count), backgroundColor: '#2563eb', borderRadius: 6 }] };
+  const deptData = { labels: d.chart_depts.map(x => x.department),
+    datasets: [{ label: 'Present', data: d.chart_depts.map(x => x.present), backgroundColor: '#2563eb', borderRadius: 6 },
+               { label: 'Total', data: d.chart_depts.map(x => x.total), backgroundColor: '#cbd5e1', borderRadius: 6 }] };
+  if (!dayChart) {
+    dayChart = new Chart(document.getElementById('dayChart'), { type: 'bar', data: dayData,
+      options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { precision: 0 } }, x: { grid: { display: false } } } } });
+    deptChart = new Chart(document.getElementById('deptChart'), { type: 'bar', data: deptData,
+      options: { indexAxis: 'y', scales: { x: { beginAtZero: true, ticks: { precision: 0 } }, y: { grid: { display: false } } } } });
+  } else { dayChart.data = dayData; dayChart.update(); deptChart.data = deptData; deptChart.update(); }
+  document.getElementById('recentBody').innerHTML = d.recent.length ? d.recent.map(r =>
+    `<tr><td class="fw-semibold">${esc(r.full_name)}</td><td>${esc(r.unique_id)}</td><td>${esc(r.department)}</td><td>${r.date}</td><td>${r.time}</td>
+     <td><span class="badge-s s-${r.status}">${r.status}</span></td></tr>`).join('')
+    : '<tr><td colspan="6" class="text-center text-muted py-4">No attendance recorded yet.</td></tr>';
+}
+async function refresh() { const d = await api('/api/dashboard'); if (d.ok) render(d); }
+refresh(); setInterval(refresh, 15000);
+</script>
+{% endblock %}

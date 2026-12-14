@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}Smart Attendance{% endblock %} · FaceAttend</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+</head>
+<body>
+{% set nav = [('dashboard','Dashboard','bi-grid-1x2-fill','dashboard'),
+              ('register_page','Register User','bi-person-plus-fill','register'),
+              ('recognition_page','Face Recognition','bi-camera-video-fill','recognition'),
+              ('attendance_page','Attendance Records','bi-calendar2-check-fill','attendance'),
+              ('reports_page','Reports','bi-file-earmark-bar-graph-fill','reports'),
+              ('users_page','Manage Users','bi-people-fill','users'),
+              ('settings_page','Settings','bi-gear-fill','settings')] %}
+<aside class="sidebar" id="sidebar">
+  <div class="brand"><div class="logo"><i class="bi bi-person-bounding-box"></i></div>
+    <div>FaceAttend<small>SMART ATTENDANCE</small></div></div>
+  <div class="nav-label">Menu</div>
+  <nav>
+    {% for endpoint, label, icon, key in nav %}
+      <a href="{{ url_for(endpoint) }}" class="{{ 'active' if page == key else '' }}"><i class="bi {{ icon }}"></i>{{ label }}</a>
+    {% endfor %}
+  </nav>
+  <div class="foot"><i class="bi bi-person-circle me-1"></i> {{ session.get('admin_name', 'admin') }}
+    · <a href="{{ url_for('logout') }}">Sign out</a></div>
+</aside>
+
+<div class="main">
+  <header class="topbar">
+    <button class="menu-btn" id="menuBtn" aria-label="Menu"><i class="bi bi-list"></i></button>
+    <h1>{% block heading %}{% endblock %}</h1>
+    <div class="spacer"></div>
+    {% block topbar_extra %}{% endblock %}
+    <span class="pill gray d-none d-md-inline-flex"><i class="bi bi-clock"></i> <span id="clock"></span></span>
+  </header>
+  <main class="content">
+    {% if session.get('default_pw') %}
+      <div class="alert alert-warning d-flex align-items-center gap-2"><i class="bi bi-shield-exclamation"></i>
+        You are using the default admin password. <a href="{{ url_for('settings_page') }}#security" class="alert-link">Change it now</a>.</div>
+    {% endif %}
+    {% with msgs = get_flashed_messages(with_categories=true) %}
+      {% for cat, m in msgs %}
+        <div class="alert alert-{{ cat }} alert-dismissible fade show alert-auto" role="alert">{{ m }}
+          <button type="button" class="btn-close" data-bs-dismiss="alert"></button></div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+<script>
+  const tick = () => { document.getElementById('clock').textContent = new Date().toLocaleString([], {dateStyle:'medium', timeStyle:'short'}); };
+  tick(); setInterval(tick, 30000);
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

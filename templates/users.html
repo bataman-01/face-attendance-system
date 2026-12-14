@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Manage Users{% endblock %}
+{% block heading %}Manage Users{% endblock %}
+{% block topbar_extra %}<a class="btn btn-primary btn-sm" href="{{ url_for('register_page') }}"><i class="bi bi-person-plus me-1"></i>Register user</a>{% endblock %}
+{% block content %}
+<div class="card-x">
+  <div class="card-h"><i class="bi bi-people"></i> Registered users <span class="pill gray">{{ users|length }}</span>
+    <input class="form-control form-control-sm ms-auto" style="max-width:260px" id="filter" placeholder="Filter by name, ID, department…"></div>
+  <div class="table-wrap"><table class="table-x" id="tbl"><thead><tr><th>User</th><th>ID</th><th>Department</th><th>Email</th><th>Samples</th><th>Registered</th><th class="text-end">Actions</th></tr></thead><tbody>
+  {% for u in users %}
+    <tr><td><div class="d-flex align-items-center gap-3"><img class="avatar" src="{{ url_for('user_photo', uid=u.id) }}" alt=""><span class="fw-semibold">{{ u.full_name }}</span></div></td>
+      <td>{{ u.unique_id }}</td><td>{{ u.department }}</td><td>{{ u.email or '—' }}</td><td>{{ u.samples }}</td><td>{{ u.created }}</td>
+      <td class="text-end text-nowrap">
+        <a class="btn btn-sm btn-soft" title="Attendance history" href="{{ url_for('attendance_page', report='user', user_id=u.id) }}"><i class="bi bi-clock-history"></i></a>
+        <button class="btn btn-sm btn-soft" title="Edit" onclick='openEdit({{ u|tojson }})'><i class="bi bi-pencil"></i></button>
+        <button class="btn btn-sm btn-outline-danger" title="Delete" onclick='delUser({{ u.id }}, {{ u.full_name|tojson }})'><i class="bi bi-trash"></i></button></td></tr>
+  {% else %}<tr><td colspan="7" class="text-center text-muted py-5">No users registered yet. <a href="{{ url_for('register_page') }}">Register the first user</a>.</td></tr>{% endfor %}
+  </tbody></table></div>
+</div>
+
+<div class="modal fade" id="editModal" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+  <div class="modal-header"><h5 class="modal-title">Edit user</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+  <div class="modal-body"><input type="hidden" id="e_id"><div class="row g-3">
+    <div class="col-12"><label class="form-label">Full name</label><input class="form-control" id="e_name"></div>
+    <div class="col-12"><label class="form-label">Department / class</label><input class="form-control" id="e_dept"></div>
+    <div class="col-12"><label class="form-label">Email</label><input class="form-control" id="e_email"></div>
+    <div class="col-12 small text-muted">The ID cannot be changed. To change face data, delete the user and register again.</div></div></div>
+  <div class="modal-footer"><button class="btn btn-primary" onclick="save()">Save</button></div></div></div></div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const $ = id => document.getElementById(id);
+$('filter').oninput = e => { const q = e.target.value.toLowerCase();
+  document.querySelectorAll('#tbl tbody tr').forEach(tr => tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none'); };
+function openEdit(u) { $('e_id').value = u.id; $('e_name').value = u.full_name; $('e_dept').value = u.department; $('e_email').value = u.email;
+  new bootstrap.Modal($('editModal')).show(); }
+async function save() {
+  const r = await api('/api/users/' + $('e_id').value, 'PUT', { full_name: $('e_name').value, department: $('e_dept').value, email: $('e_email').value });
+  if (r.ok) { toast('User updated', 'success'); setTimeout(() => location.reload(), 500); } else toast(r.error, 'danger');
+}
+async function delUser(id, name) {
+  if (!confirm(`Delete ${name}?\n\nThis permanently removes their face data AND all their attendance records.`)) return;
+  const r = await api('/api/users/' + id, 'DELETE');
+  if (r.ok) { toast('User deleted', 'success'); setTimeout(() => location.reload(), 500); } else toast(r.error, 'danger');
+}
+</script>
+{% endblock %}

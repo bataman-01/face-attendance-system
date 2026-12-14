@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+.env
+.pytest_cache/
+logs/*
+!logs/.gitkeep
+exports/*
+!exports/.gitkeep
+data/*
+!data/faces/
+data/faces/*
+!data/faces/.gitkeep

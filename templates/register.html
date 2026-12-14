@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Register User{% endblock %}
+{% block heading %}Register New User{% endblock %}
+{% block content %}
+<div class="row g-3">
+  <div class="col-lg-7">
+    <div class="card-x"><div class="card-h"><i class="bi bi-camera"></i> Face capture
+      <span class="ms-auto pill gray" id="camState">Camera off</span></div>
+      <div class="card-b">
+        <div class="cam mb-3" id="cam">
+          <div class="placeholder" id="camPh"><i class="bi bi-camera-video-off"></i>Camera is off. Click <b>Start camera</b>.</div>
+          <img id="feed" alt="" style="display:none">
+        </div>
+        <div class="d-flex flex-wrap gap-2 mb-3">
+          <button class="btn btn-navy" id="btnCam"><i class="bi bi-power me-1"></i>Start camera</button>
+          <button class="btn btn-primary" id="btnCap" disabled><i class="bi bi-camera-fill me-1"></i>Capture sample</button>
+          <button class="btn btn-soft" id="btnReset" disabled><i class="bi bi-arrow-counterclockwise me-1"></i>Reset samples</button>
+        </div>
+        <div class="alert alert-info py-2 mb-3" id="pose"><i class="bi bi-info-circle me-1"></i>Start the camera, then capture <b>{{ cfg.min_samples }}+</b> samples from slightly different angles.</div>
+        <div class="samples" id="samples">{% for i in range(10) %}<div class="slot">{{ i + 1 }}</div>{% endfor %}</div>
+      </div></div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card-x"><div class="card-h"><i class="bi bi-person-vcard"></i> User details</div>
+      <div class="card-b">
+        <form id="regForm" novalidate>
+          <div class="mb-3"><label class="form-label">Full name *</label><input class="form-control" id="full_name" maxlength="100" required></div>
+          <div class="row g-3 mb-3">
+            <div class="col-6"><label class="form-label">ID / Roll / Employee no. *</label><input class="form-control" id="unique_id" maxlength="32" required></div>
+            <div class="col-6"><label class="form-label">Department / Class *</label>
+              <input class="form-control" id="department" list="deptList" maxlength="60" required>
+              <datalist id="deptList">{% for d in departments %}<option value="{{ d }}">{% endfor %}</datalist></div>
+          </div>
+          <div class="mb-3"><label class="form-label">Email (optional)</label><input class="form-control" type="email" id="email" maxlength="120"></div>
+
+          <div class="p-3 rounded-3 mb-3" style="background:#f1f5fb;border:1px solid #dbe4f3">
+            <div class="fw-bold mb-1" style="color:var(--navy)"><i class="bi bi-shield-lock me-1"></i>Privacy notice</div>
+            <div class="small text-muted mb-2">Your face images are converted into numeric templates (embeddings) that are
+              <b>encrypted</b> and stored only on this system. They are used solely to record your attendance and are never shared.
+              You may ask the administrator to delete your data at any time.</div>
+            <div class="form-check"><input class="form-check-input" type="checkbox" id="consent">
+              <label class="form-check-label small fw-semibold" for="consent">The person being registered has read this notice and consents to face-based attendance.</label></div>
+          </div>
+          <button class="btn btn-primary w-100 py-2" id="btnSave" type="submit" disabled><i class="bi bi-check2-circle me-1"></i>Register user</button>
+          <div class="small text-muted mt-2" id="saveHint">Capture the required face samples to enable registration.</div>
+        </form>
+      </div></div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const NEED = {{ cfg.min_samples }};
+const POSES = ["Look straight at the camera", "Turn your head slightly LEFT", "Turn your head slightly RIGHT",
+               "Tilt your head slightly UP", "Tilt your head slightly DOWN", "Smile / neutral expression",
+               "Move slightly closer", "Move slightly back", "Any angle", "Any angle"];
+let count = 0, camOn = false;
+const $ = id => document.getElementById(id);
+
+function ui() {
+  $('btnCap').disabled = !camOn; $('btnReset').disabled = count === 0;
+  $('btnSave').disabled = !(count >= NEED && $('consent').checked);
+  $('saveHint').textContent = count < NEED ? `Samples: ${count}/${NEED} required` :
+    ($('consent').checked ? 'Ready to register.' : 'Tick the consent box to continue.');
+  $('pose').innerHTML = `<i class="bi bi-info-circle me-1"></i>` + (count >= 10 ? 'Maximum samples captured.' :
+    `Sample ${count + 1}: <b>${POSES[count]}</b>`);
+}
+$('btnCam').onclick = async () => {
+  if (camOn) { await api('/api/camera/stop', 'POST'); camOn = false; $('feed').style.display = 'none'; $('feed').src = '';
+    $('camPh').style.display = ''; $('btnCam').innerHTML = '<i class="bi bi-power me-1"></i>Start camera';
+    $('camState').textContent = 'Camera off'; $('camState').className = 'ms-auto pill gray'; ui(); return; }
+  $('btnCam').disabled = true;
+  const r = await api('/api/camera/start', 'POST');
+  $('btnCam').disabled = false;
+  if (!r.ok) { toast(r.error, 'danger'); return; }
+  camOn = true; $('camPh').style.display = 'none'; $('feed').style.display = 'block'; $('feed').src = '/video_feed?t=' + Date.now();
+  $('btnCam').innerHTML = '<i class="bi bi-stop-circle me-1"></i>Stop camera';
+  $('camState').textContent = 'Camera live'; $('camState').className = 'ms-auto pill ok'; ui();
+};
+$('btnCap').onclick = async () => {
+  $('btnCap').disabled = true;
+  const r = await api('/api/register/capture', 'POST');
+  if (!r.ok) { toast(r.error, 'warning'); ui(); return; }
+  count = r.count;
+  const slot = $('samples').children[count - 1]; slot.className = 'slot full'; slot.innerHTML = `<img src="${r.thumb}">`;
+  toast(`Sample ${count} captured`, 'success'); ui();
+};
+$('btnReset').onclick = async () => {
+  await api('/api/register/reset', 'POST'); count = 0;
+  [...$('samples').children].forEach((s, i) => { s.className = 'slot'; s.textContent = i + 1; }); ui();
+};
+$('consent').onchange = ui;
+$('regForm').onsubmit = async e => {
+  e.preventDefault();
+  $('btnSave').disabled = true;
+  const r = await api('/api/register', 'POST', { full_name: $('full_name').value, unique_id: $('unique_id').value,
+    department: $('department').value, email: $('email').value, consent: $('consent').checked });
+  if (r.ok) { toast('User registered successfully', 'success'); await api('/api/camera/stop', 'POST'); setTimeout(() => location = r.redirect, 700); }
+  else { toast(r.error, 'danger'); ui(); }
+};
+stopCameraOnLeave();
+ui();
+</script>
+{% endblock %}
