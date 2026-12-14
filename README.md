@@ -138,21 +138,4 @@ Automated tests use a deterministic fake face engine (no GPU/webcam needed) and 
 
 ---
 
-## 7. Troubleshooting
-- **`Could not open camera`** - close Zoom/Teams/browser tabs using the camera; try *Settings → Camera index* = 1; allow camera access in Windows *Privacy → Camera → Let desktop apps access your camera*.
-- **`pip install` fails on torch / facenet-pytorch** - use Python 3.10-3.12 (`py -0` lists versions) in a fresh venv.
-- **First recognition takes long** - FaceNet weights (~110 MB) download once to `%USERPROFILE%\.cache\torch`.
-- **Proxy / offline college network** - download the weights file `20180402-114759-vggface2.pt` from the facenet-pytorch GitHub release on another machine and copy it to `%USERPROFILE%\.cache\torch\checkpoints\`.
-- **Port in use** - set `FAS_PORT=5050`.
 
----
-
-## 8. Limitations (be upfront about these in your viva)
-- The blink liveness check stops photos and static images, **not** a video replayed on a phone or a 3-D mask. For production, add a trained anti-spoofing CNN (e.g. Silent-Face-Anti-Spoofing) or depth/IR hardware.
-- Haar-based blink detection is weaker with glasses, extreme angles or poor light.
-- Accuracy of FaceNet (VGGFace2) drops for very small/blurred faces, strong side views and large lighting changes.
-- Designed for a single admin and one camera on one machine (SQLite + Flask development server). For deployment use a production WSGI server, HTTPS and a real database.
-- Biometric data is sensitive - follow your institution's policy and local law (e.g. India's DPDP Act 2023): get consent, minimise retention, protect `data/face_data.key`.
-
-## 9. Possible extensions
-Silent anti-spoofing model · email/SMS notifications · multiple cameras / RTSP · role-based admins · Docker + PostgreSQL · ONNX/OpenVINO for faster CPU inference.
